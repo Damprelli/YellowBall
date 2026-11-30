@@ -1,0 +1,36 @@
+# ROMs (nunca versionar)
+*.gb
+*.gbc
+*.sgb
+*.zip
+*.7z
+
+# Saves e configuração local
+*.sav
+saves/
+bin/config.ini
+
+# Saída de build / binários
+bin/
+*.exe
+*.dll
+*.res
+*.o
+*.obj
+
+# Gerado pelo instalador
+Jogar_YellowBall.bat
+src/custom_icon.rc
+
+# Icone pessoal (opcional, local) e backups do desinstalador
+src/custom.ico
+backup_saves_*/
+
+# Editor / sistema
+.vscode/
+.vs/
+Thumbs.db
+desktop.ini
+
+# Pacotes de release gerados por build_release.ps1
+dist/

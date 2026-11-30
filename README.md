@@ -1,0 +1,102 @@
+# YellowBall — Emulador de Game Boy nativo para Windows
+
+Frontend nativo para Windows de um emulador de Game Boy / Game Boy Color, com instalador gráfico e compilação na própria máquina.
+
+- **Nenhuma ROM incluída**: este repositório contém apenas código-fonte. Você precisa fornecer sua própria ROM, obtida legalmente a partir de um cartucho que você possui (modo *BYOR — Bring Your Own ROM*).
+- **Instalador gráfico** (`src/Installer.cs`): interface em Dark Mode, Drag & Drop, barra de progresso e log de compilação em tempo real.
+- **Compilação on-the-fly**: o instalador detecta o GCC (MinGW) e compila o código-fonte durante a instalação.
+
+---
+
+## 📦 Download (recomendado)
+
+1. Baixe o arquivo **`YellowBall-vX.Y.Z-win64.zip`** na página de [Releases](../../releases). Não use o "Source code (zip)", que contém só o código-fonte.
+2. Extraia o `.zip` inteiro numa pasta (por exemplo `C:\Jogos\YellowBall`).
+3. Abra o **`Instalador.exe`**, escolha a sua ROM e clique em **INSTALAR**. Não é preciso compilador: os executáveis já vêm prontos.
+
+> **"O Windows protegeu o computador"**: os executáveis não têm assinatura digital paga, então o SmartScreen pode mostrar esse aviso. Clique em **Mais informações → Executar assim mesmo**. Se preferir, compile você mesmo a partir do código (abaixo).
+
+## 🛠️ Compilar a partir do código-fonte
+
+Para quem clonou o repositório e tem o GCC (MinGW-w64) instalado:
+
+1. Rode o script `installer.ps1` (`powershell -ExecutionPolicy Bypass -File installer.ps1`), **ou** compile o instalador gráfico `src/Installer.cs` como `Instalador.exe` na raiz do projeto e abra-o (ou use o `Instalar.bat`).
+2. Na janela que se abrir:
+   - Clique em **📁 Procurar...** para selecionar sua ROM (`.gb` ou `.gbc`), ou **arraste e solte o arquivo** na janela.
+   - O instalador lê o cabeçalho da ROM e valida o checksum.
+   - Clique em **⚡ INSTALAR E RECOMPILAR**.
+3. O progresso e o log do GCC aparecem em tempo real.
+4. Ao concluir, o jogo pode ser iniciado pelo botão **🎮 JOGAR**, pelo `Jogar_YellowBall.bat` ou pelo atalho criado na Área de Trabalho.
+
+### Ícone personalizado
+Coloque qualquer arquivo `.ico` seu em `src/custom.ico` e reinstale: ele passa a ser usado no executável e no atalho no lugar do ícone padrão. Esse arquivo é ignorado pelo git e nunca vai para o repositório.
+
+### Desinstalar
+Dê dois cliques em **`Desinstalar.bat`** (ou rode `uninstaller.ps1`). Ele:
+- fecha o jogo, se estiver aberto;
+- oferece guardar uma cópia dos saves (e, se você quiser, da ROM) numa pasta `backup_saves_<data>`;
+- remove o atalho da Área de Trabalho, a pasta `bin/` e o `Jogar_YellowBall.bat`.
+
+O código-fonte não é apagado. Para não ter nenhuma pergunta: `Desinstalar.bat -Sim` (mantém os saves e remove a cópia da ROM).
+
+### Gerar um release
+```powershell
+powershell -ExecutionPolicy Bypass -File build_release.ps1 -Version 1.0.0
+```
+Gera `dist/YellowBall-v1.0.0-win64.zip` com os executáveis prontos. O script sempre usa o ícone padrão e aborta se encontrar ROM, saves, `config.ini` ou `src/custom.ico` no pacote.
+
+### Requisitos (para compilar)
+- Windows 10/11 x64
+- GCC (MinGW-w64) no `PATH`
+- SDL2 (opcional, apenas para a versão com suporte a controle)
+
+---
+
+## 🎮 Controles
+
+| Ação Game Boy | Teclado Principal | Alternativo | Controle Xbox / USB |
+| :--- | :--- | :--- | :--- |
+| **D-Pad (Mover)** | **Setas** (Cima, Baixo, Esq, Dir) | **W, A, S, D** | D-Pad ou Analógico Esquerdo |
+| **Botão A** | **Z** | **J** | Botão **A** |
+| **Botão B** | **X** | **K** | Botão **B** ou **X** |
+| **START** | **Enter** | - | **Start** |
+| **SELECT** | **Shift** ou **Backspace** | - | **Back / Select** |
+| **Modo TURBO (4x)** | **Espaço** (Segurar) | **Tab** | Gatilho **RB / R1** |
+| **Alternar Paleta** | **P** (*Yellow*, *DMG Verde*, *Pocket*, *Light*) | - | - |
+| **Resetar Jogo** | **R** | - | - |
+| **Som Liga/Desliga** | **M** | - | - |
+| **Tela Cheia** | **F11** ou **Alt+Enter** | - | - |
+
+---
+
+## 📁 Estrutura de arquivos
+
+```
+YellowBall/
+├── installer.ps1           <- Instalador/compilador em PowerShell
+├── Instalar.bat            <- Abre o Instalador.exe (compilado a partir de src/Installer.cs)
+├── build_release.ps1       <- Gera o .zip do release em dist/
+├── uninstaller.ps1         <- Desinstalador
+├── Desinstalar.bat         <- Atalho para o uninstaller.ps1
+├── src/                    <- Código-fonte (SEM ROM embutida)
+│   ├── main_win32.c        <- Frontend Win32 GDI puro (zero dependências)
+│   ├── main_sdl2.c         <- Frontend com aceleração SDL2 e suporte a Gamepad
+│   ├── peanut_gb.h         <- Núcleo de emulação (Peanut-GB, licença MIT)
+│   ├── apu.h               <- Emulação do som (4 canais do Game Boy)
+│   ├── yellowball.ico      <- Ícone do aplicativo
+│   ├── yellowball_icon.rc  <- Recurso de ícone do Windows
+│   └── Installer.cs        <- Código-fonte do instalador gráfico
+└── bin/                    <- Gerado pelo instalador (não versionado)
+    ├── YellowBall.exe      <- Binário compilado na sua máquina
+    ├── game.gb             <- Sua ROM
+    ├── config.ini          <- Configurações de inicialização
+    └── saves/              <- Salvamentos (.sav)
+```
+
+---
+
+## 📜 Créditos e avisos legais
+
+- Núcleo de emulação: [Peanut-GB](https://github.com/deltabeard/Peanut-GB), © Mahyar Koshkouei — licença MIT (ver cabeçalho de `src/peanut_gb.h`), com trechos do [SameBoy](https://github.com/LIJI32/SameBoy) © Lior Halphon (MIT).
+- Este projeto não é afiliado, associado ou endossado pela Nintendo. "Game Boy" é marca registrada da Nintendo.
+- Nenhuma ROM, BIOS ou outro material protegido por direitos autorais é distribuído neste repositório.
