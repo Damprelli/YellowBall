@@ -76,6 +76,7 @@ YellowBall/
 ├── installer.ps1           <- Instalador/compilador em PowerShell
 ├── Instalar.bat            <- Abre o Instalador.exe (compilado a partir de src/Installer.cs)
 ├── build_release.ps1       <- Gera o .zip do release em dist/
+├── docs/doacao.png         <- QR code de doação
 ├── uninstaller.ps1         <- Desinstalador
 ├── Desinstalar.bat         <- Atalho para o uninstaller.ps1
 ├── src/                    <- Código-fonte (SEM ROM embutida)
@@ -92,6 +93,16 @@ YellowBall/
     ├── config.ini          <- Configurações de inicialização
     └── saves/              <- Salvamentos (.sav)
 ```
+
+---
+
+## 💛 Apoie o projeto
+
+O YellowBall é gratuito e de código aberto. Se ele foi útil para você e quiser contribuir com qualquer valor, é só escanear o QR code abaixo. Toda ajuda é bem-vinda!
+
+<p align="center">
+  <img src="docs/doacao.png" alt="QR code para doação" width="240">
+</p>
 
 ---
 
