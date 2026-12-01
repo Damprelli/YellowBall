@@ -1,20 +1,20 @@
 # ==============================================================================
-#  Gera o pacote de release do YellowBall (dist\YellowBall-v<versao>-win64.zip)
+#  Gera o pacote de release do YellowBall (dist\YellowBall-v<versao>-Windows-x64.zip)
 #
-#  Uso: powershell -ExecutionPolicy Bypass -File build_release.ps1 -Version 1.0.0
+#  Uso: powershell -ExecutionPolicy Bypass -File build_release.ps1 [-Version 0.5.0]
 #
 #  O pacote sai com os executaveis prontos (quem baixa NAO precisa de GCC).
 #  Por seguranca, o build SEMPRE usa o icone padrao (src\yellowball.ico) e
 #  ignora src\custom.ico, e o script aborta se encontrar ROM, saves, config.ini
 #  ou o icone pessoal dentro do pacote.
 # ==============================================================================
-param([Parameter(Mandatory = $true)][string]$Version)
+param([string]$Version = "0.5.0")
 
 $ErrorActionPreference = "Stop"
 $root  = Split-Path -Parent $MyInvocation.MyCommand.Path
 $src   = Join-Path $root "src"
 $dist  = Join-Path $root "dist"
-$name  = "YellowBall-v$Version-win64"
+$name  = "YellowBall-v$Version-Windows-x64"
 $stage = Join-Path $dist $name
 $stageBin = Join-Path $stage "bin"
 
@@ -75,7 +75,7 @@ if ($LASTEXITCODE -ne 0) { Fail "Falha ao compilar Installer.cs" }
 # ---------------------------------------------------------------- arquivos --
 Step "Copiando arquivos de suporte"
 Copy-Item (Join-Path $src "yellowball.ico") $stageBin
-foreach ($f in @("uninstaller.ps1", "Desinstalar.bat", "README.md", "LICENSE", "THIRD_PARTY.txt")) {
+foreach ($f in @("recomplauncher.json", "uninstaller.ps1", "Desinstalar.bat", "README.md", "LICENSE", "THIRD_PARTY.txt")) {
     Copy-Item (Join-Path $root $f) $stage
 }
 Set-Content -Path (Join-Path $stage "Instalar.bat") -Value "@start `"`" `"%~dp0Instalador.exe`"" -Encoding ASCII

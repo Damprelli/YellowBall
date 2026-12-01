@@ -1,0 +1,30 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "YellowBall",
+  "repo": "Damprelli/YellowBall",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Game Boy or Game Boy Color ROM (.gb or .gbc), dumped from a cartridge you own.",
+      "formats": [{ "type": "file", "extensions": ["gb", "gbc"] }]
+    }
+  ],
+  "start": {
+    "program": ["bin/YellowBall_SDL2.exe", "bin/YellowBall.exe"],
+    "args": ["{input:game}"]
+  },
+  "saves": ["{install}/bin/saves"],
+  "folders": {
+    "saves": [{ "path": "{install}/bin/saves" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Saves", "help": "Your game's save file (yellowball.sav).", "open": "saves" }
+  ],
+  "exit_codes": {
+    "1": "YellowBall couldn't load your ROM. Make sure it's a Game Boy or Game Boy Color ROM (.gb or .gbc) and pick it again on the game's page."
+  },
+  "system": {
+    "windows": { "version": "10" }
+  }
+}

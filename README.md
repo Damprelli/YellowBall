@@ -1,5 +1,7 @@
 # YellowBall — Emulador de Game Boy nativo para Windows
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 Frontend nativo para Windows de um emulador de Game Boy / Game Boy Color, com instalador gráfico e compilação na própria máquina.
 
 - **Nenhuma ROM incluída**: este repositório contém apenas código-fonte. Você precisa fornecer sua própria ROM, obtida legalmente a partir de um cartucho que você possui (modo *BYOR — Bring Your Own ROM*).
@@ -10,11 +12,15 @@ Frontend nativo para Windows de um emulador de Game Boy / Game Boy Color, com in
 
 ## 📦 Download (recomendado)
 
-1. Baixe o arquivo **`YellowBall-vX.Y.Z-win64.zip`** na página de [Releases](../../releases). Não use o "Source code (zip)", que contém só o código-fonte.
+1. Baixe o arquivo **`YellowBall-vX.Y.Z-Windows-x64.zip`** na página de [Releases](../../releases). Não use o "Source code (zip)", que contém só o código-fonte.
 2. Extraia o `.zip` inteiro numa pasta (por exemplo `C:\Jogos\YellowBall`).
 3. Abra o **`Instalador.exe`**, escolha a sua ROM e clique em **INSTALAR**. Não é preciso compilador: os executáveis já vêm prontos.
 
 > **"O Windows protegeu o computador"**: os executáveis não têm assinatura digital paga, então o SmartScreen pode mostrar esse aviso. Clique em **Mais informações → Executar assim mesmo**. Se preferir, compile você mesmo a partir do código (abaixo).
+
+### Pelo RecompLauncher
+
+O YellowBall também funciona com o [RecompLauncher](https://recomplauncher.com): ele instala e atualiza o emulador, pede a sua ROM (`.gb` ou `.gbc`) uma única vez e inicia o jogo direto pelo botão Play, sem passar pelo `Instalador.exe`. Os saves ficam em `bin\saves` e entram nos backups do launcher. Tudo isso vem do arquivo `recomplauncher.json`, que vai em cada release.
 
 ## 🛠️ Compilar a partir do código-fonte
 
@@ -41,9 +47,9 @@ O código-fonte não é apagado. Para não ter nenhuma pergunta: `Desinstalar.ba
 
 ### Gerar um release
 ```powershell
-powershell -ExecutionPolicy Bypass -File build_release.ps1 -Version 1.0.0
+powershell -ExecutionPolicy Bypass -File build_release.ps1 -Version 0.5.0
 ```
-Gera `dist/YellowBall-v1.0.0-win64.zip` com os executáveis prontos. O script sempre usa o ícone padrão e aborta se encontrar ROM, saves, `config.ini` ou `src/custom.ico` no pacote.
+Gera `dist/YellowBall-v0.5.0-Windows-x64.zip` com os executáveis prontos e o `recomplauncher.json` na raiz do pacote (sem `-Version`, usa a versão atual, 0.5.0). O script sempre usa o ícone padrão e aborta se encontrar ROM, saves, `config.ini` ou `src/custom.ico` no pacote.
 
 ### Requisitos (para compilar)
 - Windows 10/11 x64
@@ -76,6 +82,7 @@ YellowBall/
 ├── installer.ps1           <- Instalador/compilador em PowerShell
 ├── Instalar.bat            <- Abre o Instalador.exe (compilado a partir de src/Installer.cs)
 ├── build_release.ps1       <- Gera o .zip do release em dist/
+├── recomplauncher.json     <- Suporte ao RecompLauncher (vai na raiz de cada release)
 ├── docs/doacao.png         <- QR code de doação
 ├── uninstaller.ps1         <- Desinstalador
 ├── Desinstalar.bat         <- Atalho para o uninstaller.ps1
