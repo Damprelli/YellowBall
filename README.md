@@ -47,9 +47,9 @@ O código-fonte não é apagado. Para não ter nenhuma pergunta: `Desinstalar.ba
 
 ### Gerar um release
 ```powershell
-powershell -ExecutionPolicy Bypass -File build_release.ps1 -Version 0.5.0
+powershell -ExecutionPolicy Bypass -File build_release.ps1 -Version 1.0.1
 ```
-Gera `dist/YellowBall-v0.5.0-Windows-x64.zip` com os executáveis prontos e o `recomplauncher.json` na raiz do pacote (sem `-Version`, usa a versão atual, 0.5.0). O script sempre usa o ícone padrão e aborta se encontrar ROM, saves, `config.ini` ou `src/custom.ico` no pacote.
+Gera `dist/YellowBall-v1.0.1-Windows-x64.zip` com os executáveis prontos e o `recomplauncher.json` na raiz do pacote (sem `-Version`, usa a versão atual, 1.0.1). O script sempre usa o ícone padrão e aborta se encontrar ROM, saves, `config.ini` ou `src/custom.ico` no pacote.
 
 ### Requisitos (para compilar)
 - Windows 10/11 x64
