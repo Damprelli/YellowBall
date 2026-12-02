@@ -12,6 +12,8 @@
 #define ENABLE_SOUND 1
 #include "apu.h"
 #include "peanut_gb.h"
+#include "rl_gb_bridge.h"
+#include "pokeyellow_ach.h"
 
 #define GAME_WIDTH    160
 #define GAME_HEIGHT   144
@@ -95,15 +97,17 @@ static void setup_save_path() {
     snprintf(g_save_path, sizeof(g_save_path), "%s\\yellowball.sav", saves_dir);
 }
 
-static void load_save_file() {
+// Retorna true se havia um save no disco.
+static bool load_save_file() {
     FILE *f = fopen(g_save_path, "rb");
     if (f) {
         fread(cart_ram, 1, sizeof(cart_ram), f);
         fclose(f);
         cart_ram_dirty = false;
-    } else {
-        memset(cart_ram, 0xFF, sizeof(cart_ram));
+        return true;
     }
+    memset(cart_ram, 0xFF, sizeof(cart_ram));
+    return false;
 }
 
 static void save_save_file() {
@@ -347,6 +351,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                         apu_init();
                         gb_init(&gb, gb_rom_read, gb_cart_ram_read, gb_cart_ram_write, gb_error, NULL);
                         gb_init_lcd(&gb, lcd_draw_line);
+                        rl_ach_save_loaded();  // o jogo reinicia lendo o save
                     }
                     break;
                 case 'M':
@@ -439,7 +444,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     fclose(f);
 
     setup_save_path();
-    load_save_file();
+    bool had_save = load_save_file();
 
     apu_init();
     enum gb_init_error_e err = gb_init(&gb, gb_rom_read, gb_cart_ram_read, gb_cart_ram_write, gb_error, NULL);
@@ -451,6 +456,13 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         return 1;
     }
     gb_init_lcd(&gb, lcd_draw_line);
+
+    // Conquistas do RecompLauncher (nao faz nada fora dele).
+    static rl_gb_mem ach_mem;
+    rl_gb_ach_start(&ach_mem, &gb, cart_ram, sizeof(cart_ram));
+    if (had_save) rl_ach_save_loaded();
+    py_ach_init(rom_data, rom_size);  // conquistas de Pokemon Yellow (so com essa ROM)
+    bool ach_turbo_reported = false;
 
     memset(&bmi, 0, sizeof(bmi));
     bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
@@ -539,10 +551,19 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
         // No turbo, o audio de todos os quadros e sintetizado (para manter o
         // estado da APU coerente), mas so o ultimo e enviado a placa de som.
+        // Turbo conta como acelerar o jogo: dai em diante as conquistas da
+        // sessao valem como Casual, nao Ranked.
+        if (fast_forward && !ach_turbo_reported) {
+            rl_ach_casual("turbo");
+            ach_turbo_reported = true;
+        }
+
         int frames_to_run = fast_forward ? 4 : 1;
         int audio_count = 0;
         for (int i = 0; i < frames_to_run; i++) {
             gb_run_frame(&gb);
+            rl_ach_frame();
+            py_ach_frame(&gb);
             audio_count = apu_render_frame(frame_audio);
         }
         audio_push_frame(frame_audio, audio_count);
@@ -590,6 +611,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     audio_close();
     timeEndPeriod(1);
     save_save_file();
+    rl_ach_shutdown();
     free(rom_data);
     return 0;
 }

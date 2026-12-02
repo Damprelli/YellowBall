@@ -54,13 +54,28 @@ if ($LASTEXITCODE -ne 0) { Fail "windres falhou." }
 $res = Join-Path $tmp "icon.res"
 
 # ---------------------------------------------------------------- compilacao --
+# SDK de conquistas do RecompLauncher (src\rl_achievements), nos dois executaveis.
+# A versao vai junto: o SDK a manda ao launcher na mensagem "hello".
+$ach = Join-Path $src "rl_achievements"
+if (-not (Test-Path $ach)) { Fail "src\rl_achievements nao encontrado." }
+$achArgs = @(
+    (Join-Path $ach "src\rl_achievements.c"),
+    (Join-Path $ach "third_party\cjson\cJSON.c")
+) + (Get-ChildItem (Join-Path $ach "third_party\rcheevos\src") -Recurse -Filter *.c | ForEach-Object { $_.FullName })
+foreach ($inc in @("include", "third_party\rcheevos\include", "third_party\rcheevos\src", "third_party\cjson")) {
+    $achArgs += "-I"
+    $achArgs += Join-Path $ach $inc
+}
+$achArgs += "-DRC_DISABLE_LUA"
+$achArgs += "-DYELLOWBALL_VERSION=$Version"
+
 Step "Compilando YellowBall.exe"
-& gcc -O3 -mwindows -static-libgcc (Join-Path $src "main_win32.c") $res -o (Join-Path $stageBin "YellowBall.exe") -lwinmm -lgdi32 -lcomdlg32
+& gcc -O3 -mwindows -static-libgcc (Join-Path $src "main_win32.c") $achArgs $res -o (Join-Path $stageBin "YellowBall.exe") -lwinmm -lgdi32 -lcomdlg32
 if ($LASTEXITCODE -ne 0) { Fail "Falha ao compilar main_win32.c" }
 
 if ((Test-Path (Join-Path $sdlInclude "SDL2\SDL.h")) -and (Test-Path $sdlDll)) {
     Step "Compilando YellowBall_SDL2.exe"
-    & gcc -O3 -static-libgcc (Join-Path $src "main_sdl2.c") $res -o (Join-Path $stageBin "YellowBall_SDL2.exe") -I $sdlInclude -L $sdlLib -lmingw32 -lSDL2main -lSDL2 -lcomdlg32 -mwindows
+    & gcc -O3 -static-libgcc (Join-Path $src "main_sdl2.c") $achArgs $res -o (Join-Path $stageBin "YellowBall_SDL2.exe") -I $sdlInclude -L $sdlLib -lmingw32 -lSDL2main -lSDL2 -lcomdlg32 -mwindows
     if ($LASTEXITCODE -ne 0) { Fail "Falha ao compilar main_sdl2.c" }
     Copy-Item $sdlDll $stageBin
 } else {
@@ -101,7 +116,20 @@ if (Test-Path $customIco) {
 # ---------------------------------------------------------------- zip --
 $zip = Join-Path $dist "$name.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
-Compress-Archive -Path $stage -DestinationPath $zip
+# Nao usa Compress-Archive: no Windows PowerShell 5.1 ele grava os caminhos com
+# "\" (ex.: "bin\YellowBall.exe"), fora do padrao zip. O RecompLauncher e o
+# Linux leem isso como um arquivo solto e a pasta bin/ "some". Aqui cada entrada
+# e gravada com "/".
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$archive = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)
+try {
+    foreach ($f in Get-ChildItem $stage -Recurse -File) {
+        $entry = "$name/" + $f.FullName.Substring($stage.Length + 1).Replace('\', '/')
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $f.FullName, $entry, [IO.Compression.CompressionLevel]::Optimal) | Out-Null
+    }
+} finally {
+    $archive.Dispose()
+}
 Remove-Item $tmp -Recurse -Force
 
 Write-Host ""

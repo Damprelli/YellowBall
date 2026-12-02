@@ -190,11 +190,26 @@ if (Test-Path $srcIcon) {
     Pop-Location
 }
 
+# SDK de conquistas do RecompLauncher (src\rl_achievements): compilado junto
+# com os dois executaveis. Fora do launcher ele nao faz nada.
+$achDir = Join-Path $projectRoot "src\rl_achievements"
+$achArgs = @()
+if (Test-Path $achDir) {
+    $achArgs += Join-Path $achDir "src\rl_achievements.c"
+    $achArgs += Join-Path $achDir "third_party\cjson\cJSON.c"
+    $achArgs += Get-ChildItem (Join-Path $achDir "third_party\rcheevos\src") -Recurse -Filter *.c | ForEach-Object { $_.FullName }
+    foreach ($inc in @("include", "third_party\rcheevos\include", "third_party\rcheevos\src", "third_party\cjson")) {
+        $achArgs += "-I"
+        $achArgs += Join-Path $achDir $inc
+    }
+    $achArgs += "-DRC_DISABLE_LUA"
+}
+
 Write-Host "  -> Compilando executavel nativo Win32 (Otimizacao -O3)..." -ForegroundColor Cyan
 if (Test-Path $resIcon) {
-    & gcc -O3 -mwindows "$srcWin32" "$resIcon" -o "$outWin32" -lwinmm -lgdi32 -lcomdlg32
+    & gcc -O3 -mwindows "$srcWin32" $achArgs "$resIcon" -o "$outWin32" -lwinmm -lgdi32 -lcomdlg32
 } else {
-    & gcc -O3 -mwindows "$srcWin32" -o "$outWin32" -lwinmm -lgdi32 -lcomdlg32
+    & gcc -O3 -mwindows "$srcWin32" $achArgs -o "$outWin32" -lwinmm -lgdi32 -lcomdlg32
 }
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $outWin32)) {
     Write-Host "  [ERRO] Falha durante a compilacao do executavel Win32." -ForegroundColor Red
@@ -211,9 +226,9 @@ $sdlLib = "C:\devkitPro\msys2\mingw64\lib"
 if ((Test-Path $srcSdl2) -and (Test-Path $sdlInclude)) {
     Write-Host "  -> Compilando executavel SDL2 com suporte a Gamepad..." -ForegroundColor Cyan
     if (Test-Path $resIcon) {
-        & gcc -O3 "$srcSdl2" "$resIcon" -o "$outSdl2" -I "$sdlInclude" -L "$sdlLib" -lmingw32 -lSDL2main -lSDL2 -lcomdlg32 -mwindows
+        & gcc -O3 "$srcSdl2" $achArgs "$resIcon" -o "$outSdl2" -I "$sdlInclude" -L "$sdlLib" -lmingw32 -lSDL2main -lSDL2 -lcomdlg32 -mwindows
     } else {
-        & gcc -O3 "$srcSdl2" -o "$outSdl2" -I "$sdlInclude" -L "$sdlLib" -lmingw32 -lSDL2main -lSDL2 -lcomdlg32 -mwindows
+        & gcc -O3 "$srcSdl2" $achArgs -o "$outSdl2" -I "$sdlInclude" -L "$sdlLib" -lmingw32 -lSDL2main -lSDL2 -lcomdlg32 -mwindows
     }
     if ($LASTEXITCODE -eq 0 -and (Test-Path $outSdl2)) {
         Write-Host "  [OK] YellowBall_SDL2.exe compilado com sucesso!" -ForegroundColor Green
