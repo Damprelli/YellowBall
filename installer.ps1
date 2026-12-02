@@ -34,7 +34,7 @@ if (-not $romPath) {
     
     Add-Type -AssemblyName System.Windows.Forms
     $dialog = New-Object System.Windows.Forms.OpenFileDialog
-    $dialog.Title = "Selecione a ROM do Game Boy (.gb ou .gbc)"
+    $dialog.Title = "Selecione a ROM do Pokemon Yellow (EUA)"
     $dialog.Filter = "ROMs Game Boy (*.gb;*.gbc)|*.gb;*.gbc|Todos os Arquivos (*.*)|*.*"
     $dialog.InitialDirectory = $projectRoot
 
@@ -60,7 +60,7 @@ if (-not $romPath) {
 # Fallback para entrada de texto se o dialogo nao tiver sido usado
 while (-not $romPath -or -not (Test-Path $romPath)) {
     Write-Host ""
-    $romPath = Read-Host "  Por favor, digite ou cole o caminho completo para a sua ROM (.gb/.gbc)"
+    $romPath = Read-Host "  Por favor, digite ou cole o caminho completo para a sua ROM do Pokemon Yellow (EUA)"
     if ($romPath) {
         $romPath = $romPath.Trim('"').Trim("'")
     }
@@ -76,43 +76,18 @@ Write-Host ""
 # ------------------------------------------------------------------------------
 # 2. VALIDAÇÃO TÉCNICA DA ROM
 # ------------------------------------------------------------------------------
-Write-Host "[2/5] Validando integridade do cabecalho da ROM..." -ForegroundColor Green
+Write-Host "[2/5] Conferindo se a ROM e o Pokemon Yellow (EUA)..." -ForegroundColor Green
+# O YellowBall so roda essa ROM: a mesma do projeto pret/pokeyellow.
+$expectedSha1 = "cc7d03262ebfaf2f06772c1a480c7d9d5f4a38e1"
 try {
-    $stream = [System.IO.File]::OpenRead($romPath)
-    $headerBytes = New-Object byte[] 512
-    $bytesRead = $stream.Read($headerBytes, 0, 512)
-    $fileLen = $stream.Length
-    $stream.Close()
-
-    # Extrai titulo (0x134 a 0x143)
-    $titleBytes = $headerBytes[0x134..0x143]
-    $title = [System.Text.Encoding]::ASCII.GetString($titleBytes).Trim([char]0, ' ')
-    $cartType = $headerBytes[0x147]
-    $romSizeCode = $headerBytes[0x148]
-    $hdrChecksum = $headerBytes[0x14D]
-
-    # Valida checksum do cabecalho
-    $calcChk = 0
-    for ($i = 0x134; $i -le 0x14C; $i++) {
-        $calcChk = ($calcChk - $headerBytes[$i] - 1) -band 0xFF
+    $sha1 = (Get-FileHash -Path $romPath -Algorithm SHA1).Hash.ToLowerInvariant()
+    Write-Host "  -> SHA-1: $sha1" -ForegroundColor Cyan
+    if ($sha1 -ne $expectedSha1) {
+        Write-Host "  [ERRO] Esta ROM nao e o Pokemon Yellow (EUA). O YellowBall so roda esse jogo." -ForegroundColor Red
+        Write-Host "         Esperado: $expectedSha1" -ForegroundColor Yellow
+        exit 1
     }
-    $isValidChecksum = ($calcChk -eq $hdrChecksum)
-
-    Write-Host "  -> Titulo do Jogo:     $title" -ForegroundColor Cyan
-    Write-Host "  -> Tamanho do Arquivo: $fileLen bytes ($([math]::Round($fileLen / 1MB, 2)) MB)" -ForegroundColor Cyan
-    Write-Host "  -> Tipo de Hardware:   0x$($cartType.ToString('X2'))" -ForegroundColor Cyan
-    Write-Host "  -> Checksum:           0x$($hdrChecksum.ToString('X2')) (Valido: $isValidChecksum)" -ForegroundColor Cyan
-
-    if (-not $isValidChecksum) {
-        Write-Host "  [AVISO] O checksum do cabecalho nao corresponde ao padrao oficial." -ForegroundColor Yellow
-        $cont = Read-Host "  Deseja continuar a instalacao mesmo assim? (S/N)"
-        if ($cont -notmatch "^[sS]") {
-            Write-Host "Instalacao cancelada pelo usuario." -ForegroundColor Red
-            exit 1
-        }
-    } else {
-        Write-Host "  [OK] ROM autentica e integra!" -ForegroundColor Green
-    }
+    Write-Host "  [OK] Pokemon Yellow (EUA) conferido!" -ForegroundColor Green
 } catch {
     Write-Host "  [ERRO] Falha ao inspecionar a ROM: $_" -ForegroundColor Red
     exit 1

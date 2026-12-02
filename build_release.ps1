@@ -1,14 +1,14 @@
 # ==============================================================================
 #  Gera o pacote de release do YellowBall (dist\YellowBall-v<versao>-Windows-x64.zip)
 #
-#  Uso: powershell -ExecutionPolicy Bypass -File build_release.ps1 [-Version 1.0.1]
+#  Uso: powershell -ExecutionPolicy Bypass -File build_release.ps1 [-Version 1.0.2]
 #
 #  O pacote sai com os executaveis prontos (quem baixa NAO precisa de GCC).
 #  Por seguranca, o build SEMPRE usa o icone padrao (src\yellowball.ico) e
 #  ignora src\custom.ico, e o script aborta se encontrar ROM, saves, config.ini
 #  ou o icone pessoal dentro do pacote.
 # ==============================================================================
-param([string]$Version = "1.0.1")
+param([string]$Version = "1.0.2")
 
 $ErrorActionPreference = "Stop"
 $root  = Split-Path -Parent $MyInvocation.MyCommand.Path

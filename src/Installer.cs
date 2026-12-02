@@ -24,6 +24,8 @@ namespace YellowBallInstaller
         private string projectRoot = "";
         private string detectedGcc = "";
         private bool isRomValid = false;
+        // A unica ROM aceita: Pokemon Yellow (EUA), a mesma do projeto pret/pokeyellow.
+        private const string RomSha1 = "cc7d03262ebfaf2f06772c1a480c7d9d5f4a38e1";
         private bool isInstalled = false;
         private string installedExePath = "";
 
@@ -69,7 +71,7 @@ namespace YellowBallInstaller
             };
 
             Label lblTitle = new Label();
-            lblTitle.Text = "YELLOWBALL - GAME BOY EMULATOR";
+            lblTitle.Text = "YELLOWBALL - POKÉMON YELLOW";
             lblTitle.Font = new Font("Segoe UI", 13f, FontStyle.Bold);
             lblTitle.ForeColor = Color.FromArgb(255, 204, 0); // YellowBall
             lblTitle.Location = new Point(24, 18);
@@ -304,7 +306,7 @@ namespace YellowBallInstaller
         private void BtnBrowse_Click(object sender, EventArgs e)
         {
             using (OpenFileDialog ofd = new OpenFileDialog()) {
-                ofd.Title = "Selecione a ROM do Game Boy (.gb ou .gbc)";
+                ofd.Title = "Selecione a ROM do Pokémon Yellow (EUA)";
                 ofd.Filter = "ROMs de Game Boy (*.gb;*.gbc)|*.gb;*.gbc|Todos os Arquivos (*.*)|*.*";
                 ofd.InitialDirectory = projectRoot;
                 if (ofd.ShowDialog() == DialogResult.OK) {
@@ -340,25 +342,21 @@ namespace YellowBallInstaller
                     Array.Copy(header, 0x134, titleBytes, 0, 16);
                     string title = Encoding.ASCII.GetString(titleBytes).Trim('\0', ' ');
 
-                    byte cartType = header[0x147];
-                    byte hdrChecksum = header[0x14D];
-
-                    // Checksum verification
-                    int calcChk = 0;
-                    for (int i = 0x134; i <= 0x14C; i++) {
-                        calcChk = (calcChk - header[i] - 1) & 0xFF;
+                    // O YellowBall so roda o Pokemon Yellow (EUA): SHA-1 do arquivo inteiro.
+                    fs.Position = 0;
+                    string sha1;
+                    using (var hasher = System.Security.Cryptography.SHA1.Create()) {
+                        sha1 = BitConverter.ToString(hasher.ComputeHash(fs)).Replace("-", "").ToLowerInvariant();
                     }
-                    bool checksumOk = (calcChk == hdrChecksum);
 
-                    if (checksumOk) {
-                        lblRomInfo.Text = string.Format("✔ ROM VÁLIDA: \"{0}\" | {1:F1} MB | Tipo MBC: 0x{2:X2} | Checksum: OK",
-                            title, (double)fileLen / (1024 * 1024), cartType);
+                    if (sha1 == RomSha1) {
+                        lblRomInfo.Text = string.Format("✔ Pokémon Yellow (EUA) | {0:F1} MB | SHA-1 conferido", (double)fileLen / (1024 * 1024));
                         lblRomInfo.ForeColor = Color.FromArgb(50, 220, 100);
                         isRomValid = true;
                     } else {
-                        lblRomInfo.Text = string.Format("⚠ ROM Detectada: \"{0}\" ({1:F1} MB), mas com Checksum irregular.", title, (double)fileLen / (1024 * 1024));
-                        lblRomInfo.ForeColor = Color.FromArgb(255, 180, 50);
-                        isRomValid = true; // Still allow modified ROMs/hacks
+                        lblRomInfo.Text = string.Format("❌ \"{0}\" não é a ROM do Pokémon Yellow (EUA). O YellowBall só roda esse jogo.", title);
+                        lblRomInfo.ForeColor = Color.FromArgb(240, 80, 80);
+                        isRomValid = false;
                     }
                 }
             } catch (Exception ex) {
@@ -402,7 +400,7 @@ namespace YellowBallInstaller
             }
 
             if (!isRomValid || !File.Exists(txtRomPath.Text)) {
-                MessageBox.Show("Por favor, selecione uma ROM válida de Game Boy antes de iniciar a instalação.",
+                MessageBox.Show("Por favor, selecione a ROM do Pokémon Yellow (EUA) antes de iniciar a instalação.",
                     "ROM Necessária", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }

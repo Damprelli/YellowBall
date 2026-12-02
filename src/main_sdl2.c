@@ -14,6 +14,12 @@
 #include "peanut_gb.h"
 #include "rl_gb_bridge.h"
 #include "pokeyellow_ach.h"
+#include "rom_check.h"
+
+#define YB_WRONG_ROM_MSG \
+    "Esta ROM nao e o Pokemon Yellow (EUA).\n\n" \
+    "O YellowBall so roda a ROM americana do Pokemon Yellow, copiada de um cartucho seu " \
+    "(SHA-1 " YB_ROM_SHA1 ")."
 
 #define GAME_WIDTH    160
 #define GAME_HEIGHT   144
@@ -121,7 +127,7 @@ static bool pick_rom_file(char *out_path, DWORD max_len) {
     ofn.lpstrFilter = "Game Boy ROM (*.gb;*.gbc)\0*.gb;*.gbc\0Todos os Arquivos (*.*)\0*.*\0";
     ofn.lpstrFile = file_buf;
     ofn.nMaxFile = MAX_PATH;
-    ofn.lpstrTitle = "Selecione a ROM do Game Boy";
+    ofn.lpstrTitle = "Selecione a ROM do Pokemon Yellow (EUA)";
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
 
     if (GetOpenFileNameA(&ofn)) {
@@ -139,27 +145,33 @@ static bool resolve_rom_path(int argc, char **argv) {
         }
     }
 
+    // 2. config.ini ao lado do exe (so se ainda for a ROM certa)
     char config_path[MAX_PATH];
     snprintf(config_path, sizeof(config_path), "%s\\config.ini", g_exe_dir);
     if (GetFileAttributesA(config_path) != INVALID_FILE_ATTRIBUTES) {
         char ini_rom[MAX_PATH] = "";
         GetPrivateProfileStringA("Game", "rom_path", "", ini_rom, sizeof(ini_rom), config_path);
-        if (strlen(ini_rom) > 0 && GetFileAttributesA(ini_rom) != INVALID_FILE_ATTRIBUTES) {
+        if (strlen(ini_rom) > 0 && yb_file_is_yellow(ini_rom)) {
             strncpy(g_rom_path, ini_rom, sizeof(g_rom_path));
             return true;
         }
     }
 
+    // 3. game.gb ao lado do exe
     char default_local[MAX_PATH];
     snprintf(default_local, sizeof(default_local), "%s\\game.gb", g_exe_dir);
-    if (GetFileAttributesA(default_local) != INVALID_FILE_ATTRIBUTES) {
+    if (yb_file_is_yellow(default_local)) {
         strncpy(g_rom_path, default_local, sizeof(g_rom_path));
         return true;
     }
 
-    if (pick_rom_file(g_rom_path, sizeof(g_rom_path))) {
-        WritePrivateProfileStringA("Game", "rom_path", g_rom_path, config_path);
-        return true;
+    // 4. Janela para escolher a ROM, ate escolher a certa ou cancelar
+    while (pick_rom_file(g_rom_path, sizeof(g_rom_path))) {
+        if (yb_file_is_yellow(g_rom_path)) {
+            WritePrivateProfileStringA("Game", "rom_path", g_rom_path, config_path);
+            return true;
+        }
+        MessageBoxA(NULL, YB_WRONG_ROM_MSG, "YellowBall", MB_ICONWARNING);
     }
 
     return false;
@@ -189,6 +201,13 @@ int main(int argc, char **argv) {
     }
     fread(rom_data, 1, rom_size, f);
     fclose(f);
+
+    // So o Pokemon Yellow (EUA). Pelo RecompLauncher, a mensagem vem do exit_codes do manifesto.
+    if (!yb_rom_is_yellow(rom_data, rom_size)) {
+        if (!yb_started_by_launcher()) MessageBoxA(NULL, YB_WRONG_ROM_MSG, "YellowBall", MB_ICONERROR);
+        free(rom_data);
+        return YB_EXIT_WRONG_ROM;
+    }
 
     setup_save_path();
     bool had_save = load_save_file();

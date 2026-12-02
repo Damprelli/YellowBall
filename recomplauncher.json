@@ -6,25 +6,53 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your Game Boy or Game Boy Color ROM (.gb or .gbc), dumped from a cartridge you own.",
-      "formats": [{ "type": "file", "extensions": ["gb", "gbc"] }]
+      "label": "Your Pokémon Yellow (US) ROM (.gb or .gbc), dumped from a cartridge you own.",
+      "help": "YellowBall runs only Pokémon Yellow Version (US/Europe English), the ROM with SHA-1 cc7d03262ebfaf2f06772c1a480c7d9d5f4a38e1. Other games, regions, revisions and hacks are refused.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "gb",
+            "gbc"
+          ]
+        }
+      ]
     }
   ],
   "start": {
-    "program": ["bin/YellowBall_SDL2.exe", "bin/YellowBall.exe"],
-    "args": ["{input:game}"]
+    "program": [
+      "bin/YellowBall_SDL2.exe",
+      "bin/YellowBall.exe"
+    ],
+    "args": [
+      "{input:game}"
+    ]
   },
-  "saves": ["{install}/bin/saves"],
+  "saves": [
+    "{install}/bin/saves"
+  ],
   "folders": {
-    "saves": [{ "path": "{install}/bin/saves" }]
+    "saves": [
+      {
+        "path": "{install}/bin/saves"
+      }
+    ]
   },
   "actions": [
-    { "id": "saves", "label": "Saves", "help": "Your game's save file (yellowball.sav).", "open": "saves" }
+    {
+      "id": "saves",
+      "label": "Saves",
+      "help": "Your game's save file (yellowball.sav).",
+      "open": "saves"
+    }
   ],
   "exit_codes": {
-    "1": "YellowBall couldn't load your ROM. Make sure it's a Game Boy or Game Boy Color ROM (.gb or .gbc) and pick it again on the game's page."
+    "1": "YellowBall couldn't load your ROM. Pick your Pokémon Yellow (US) ROM again on the game's page.",
+    "2": "This ROM isn't Pokémon Yellow (US). YellowBall runs only that game: pick a Pokémon Yellow ROM dumped from your own US cartridge (SHA-1 cc7d03262ebfaf2f06772c1a480c7d9d5f4a38e1) on the game's page."
   },
   "system": {
-    "windows": { "version": "10" }
+    "windows": {
+      "version": "10"
+    }
   }
 }
