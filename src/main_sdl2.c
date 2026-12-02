@@ -12,6 +12,8 @@
 #define ENABLE_SOUND 1
 #include "apu.h"
 #include "peanut_gb.h"
+#include "rl_gb_bridge.h"
+#include "pokeyellow_ach.h"
 
 #define GAME_WIDTH    160
 #define GAME_HEIGHT   144
@@ -88,15 +90,17 @@ static void setup_save_path() {
     snprintf(g_save_path, sizeof(g_save_path), "%s\\yellowball.sav", saves_dir);
 }
 
-static void load_save_file() {
+// Retorna true se havia um save no disco.
+static bool load_save_file() {
     FILE *f = fopen(g_save_path, "rb");
     if (f) {
         fread(cart_ram, 1, sizeof(cart_ram), f);
         fclose(f);
         cart_ram_dirty = false;
-    } else {
-        memset(cart_ram, 0xFF, sizeof(cart_ram));
+        return true;
     }
+    memset(cart_ram, 0xFF, sizeof(cart_ram));
+    return false;
 }
 
 static void save_save_file() {
@@ -187,7 +191,7 @@ int main(int argc, char **argv) {
     fclose(f);
 
     setup_save_path();
-    load_save_file();
+    bool had_save = load_save_file();
 
     struct gb_s gb;
     enum gb_init_error_e err = gb_init(&gb, gb_rom_read, gb_cart_ram_read, gb_cart_ram_write, gb_error, NULL);
@@ -197,6 +201,13 @@ int main(int argc, char **argv) {
     }
     gb_init_lcd(&gb, lcd_draw_line);
     apu_init();
+
+    // Conquistas do RecompLauncher (nao faz nada fora dele).
+    static rl_gb_mem ach_mem;
+    rl_gb_ach_start(&ach_mem, &gb, cart_ram, sizeof(cart_ram));
+    if (had_save) rl_ach_save_loaded();
+    py_ach_init(rom_data, rom_size);  // conquistas de Pokemon Yellow (so com essa ROM)
+    bool ach_turbo_reported = false;
 
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_TIMER) != 0) {
         fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
@@ -313,6 +324,7 @@ int main(int argc, char **argv) {
                                 apu_init();
                                 gb_init(&gb, gb_rom_read, gb_cart_ram_read, gb_cart_ram_write, gb_error, NULL);
                                 gb_init_lcd(&gb, lcd_draw_line);
+                                rl_ach_save_loaded();  // o jogo reinicia lendo o save
                             }
                             break;
                         case SDLK_m:
@@ -362,10 +374,19 @@ int main(int argc, char **argv) {
             }
         }
 
+        // Turbo conta como acelerar o jogo: dai em diante as conquistas da
+        // sessao valem como Casual, nao Ranked.
+        if (fast_forward && !ach_turbo_reported) {
+            rl_ach_casual("turbo");
+            ach_turbo_reported = true;
+        }
+
         int frames = fast_forward ? 4 : 1;
         int audio_count = 0;
         for (int i = 0; i < frames; i++) {
             gb_run_frame(&gb);
+            rl_ach_frame();
+            py_ach_frame(&gb);
             audio_count = apu_render_frame(frame_audio);
         }
         if (audio_dev) {
@@ -414,6 +435,7 @@ int main(int argc, char **argv) {
     }
 
     save_save_file();
+    rl_ach_shutdown();
     if (audio_dev) SDL_CloseAudioDevice(audio_dev);
 
     if (controller) SDL_GameControllerClose(controller);

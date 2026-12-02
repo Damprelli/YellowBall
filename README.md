@@ -22,6 +22,8 @@ Frontend nativo para Windows de um emulador de Game Boy / Game Boy Color, com in
 
 O YellowBall também funciona com o [RecompLauncher](https://recomplauncher.com): ele instala e atualiza o emulador, pede a sua ROM (`.gb` ou `.gbc`) uma única vez e inicia o jogo direto pelo botão Play, sem passar pelo `Instalador.exe`. Os saves ficam em `bin\saves` e entram nos backups do launcher. Tudo isso vem do arquivo `recomplauncher.json`, que vai em cada release.
 
+**Conquistas:** o YellowBall reporta conquistas ao RecompLauncher pelo SDK [Recomp Achievements](https://github.com/elripalda/RecompAchievements) (`src/rl_achievements`). As regras ficam numa lista hospedada pelo launcher e leem a memória do Game Boy, nos mesmos endereços do rcheevos/RetroAchievements. Para o Pokémon Yellow (EUA), `src/pokeyellow_ach.h` lê a RAM do jogo e dispara os eventos da lista cadastrada no launcher (ginásios, Liga, Pokédex e outros). Com qualquer outra ROM, ele fica desligado. Fora do launcher, o SDK não faz nada. Usar o **turbo** faz as conquistas daquela sessão contarem como *Casual*, e não como *Ranked*.
+
 ## 🛠️ Compilar a partir do código-fonte
 
 Para quem clonou o repositório e tem o GCC (MinGW-w64) instalado:
@@ -91,6 +93,9 @@ YellowBall/
 │   ├── main_sdl2.c         <- Frontend com aceleração SDL2 e suporte a Gamepad
 │   ├── peanut_gb.h         <- Núcleo de emulação (Peanut-GB, licença MIT)
 │   ├── apu.h               <- Emulação do som (4 canais do Game Boy)
+│   ├── rl_gb_bridge.h      <- Liga o emulador às conquistas do RecompLauncher
+│   ├── pokeyellow_ach.h    <- Eventos de conquista do Pokémon Yellow (EUA)
+│   ├── rl_achievements/    <- SDK Recomp Achievements (com rcheevos e cJSON)
 │   ├── yellowball.ico      <- Ícone do aplicativo
 │   ├── yellowball_icon.rc  <- Recurso de ícone do Windows
 │   └── Installer.cs        <- Código-fonte do instalador gráfico

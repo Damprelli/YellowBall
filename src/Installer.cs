@@ -467,6 +467,31 @@ namespace YellowBallInstaller
             e.Result = true;
         }
 
+        // Fontes e flags do SDK de conquistas do RecompLauncher (src/rl_achievements),
+        // compilado junto com os dois executaveis. Vazio se a pasta nao existir.
+        private static string AchievementsGccArgs(string srcDir)
+        {
+            string ach = Path.Combine(srcDir, "rl_achievements");
+            if (!Directory.Exists(ach)) return "";
+            List<string> files = new List<string>();
+            string tp = Path.Combine(ach, "third_party");
+            files.Add(Path.Combine(Path.Combine(ach, "src"), "rl_achievements.c"));
+            files.Add(Path.Combine(Path.Combine(tp, "cjson"), "cJSON.c"));
+            files.AddRange(Directory.GetFiles(Path.Combine(Path.Combine(tp, "rcheevos"), "src"), "*.c", SearchOption.AllDirectories));
+            StringBuilder sb = new StringBuilder();
+            foreach (string f in files) sb.Append(" \"").Append(f).Append("\"");
+            string[] incs = {
+                Path.Combine(ach, "include"),
+                Path.Combine(Path.Combine(tp, "rcheevos"), "include"),
+                Path.Combine(Path.Combine(tp, "rcheevos"), "src"),
+                Path.Combine(tp, "cjson")
+            };
+            foreach (string inc in incs)
+                sb.Append(" -I \"").Append(inc).Append("\"");
+            sb.Append(" -DRC_DISABLE_LUA");
+            return sb.ToString();
+        }
+
         private bool CompileFromSource(string binDir, string srcDir, string outWin32, ref string srcIco)
         {
             AppendLog("1/5: Iniciando processo de instalação e compilação...");
@@ -510,7 +535,8 @@ namespace YellowBallInstaller
             string srcWin32 = Path.Combine(srcDir, "main_win32.c");
 
             string iconArg = File.Exists(resIcon) ? ("\"" + resIcon + "\"") : "";
-            string gccArgs = string.Format("-O3 -mwindows \"{0}\" {2} -o \"{1}\" -lwinmm -lgdi32 -lcomdlg32", srcWin32, outWin32, iconArg);
+            string achArgs = AchievementsGccArgs(srcDir);
+            string gccArgs = string.Format("-O3 -mwindows \"{0}\"{3} {2} -o \"{1}\" -lwinmm -lgdi32 -lcomdlg32", srcWin32, outWin32, iconArg, achArgs);
             ProcessStartInfo psi = new ProcessStartInfo("gcc.exe", gccArgs);
             psi.RedirectStandardOutput = true;
             psi.RedirectStandardError = true;
@@ -537,13 +563,16 @@ namespace YellowBallInstaller
                 string sdlLib = "C:\\devkitPro\\msys2\\mingw64\\lib";
 
                 if (File.Exists(srcSdl2) && Directory.Exists(sdlInc)) {
-                    string sdlArgs = string.Format("-O3 \"{0}\" {4} -o \"{1}\" -I \"{2}\" -L \"{3}\" -lmingw32 -lSDL2main -lSDL2 -lcomdlg32 -mwindows",
-                        srcSdl2, outSdl2, sdlInc, sdlLib, iconArg);
+                    string sdlArgs = string.Format("-O3 \"{0}\"{5} {4} -o \"{1}\" -I \"{2}\" -L \"{3}\" -lmingw32 -lSDL2main -lSDL2 -lcomdlg32 -mwindows",
+                        srcSdl2, outSdl2, sdlInc, sdlLib, iconArg, achArgs);
                     ProcessStartInfo psiSdl = new ProcessStartInfo("gcc.exe", sdlArgs);
                     psiSdl.RedirectStandardError = true;
                     psiSdl.UseShellExecute = false;
                     psiSdl.CreateNoWindow = true;
                     using (Process p2 = Process.Start(psiSdl)) {
+                        // Le o stderr antes de esperar: se o GCC escrever muito e
+                        // ninguem ler, o pipe enche e os dois ficam travados.
+                        p2.StandardError.ReadToEnd();
                         p2.WaitForExit();
                         if (p2.ExitCode == 0 && File.Exists(outSdl2)) {
                             AppendLog("✔ YellowBall_SDL2.exe compilado com sucesso!");
