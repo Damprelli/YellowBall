@@ -12,6 +12,14 @@
 #define ENABLE_SOUND 1
 #include "apu.h"
 #include "peanut_gb.h"
+#include "rl_gb_bridge.h"
+#include "pokeyellow_ach.h"
+#include "rom_check.h"
+
+#define YB_WRONG_ROM_MSG \
+    "Esta ROM nao e o Pokemon Yellow (EUA).\n\n" \
+    "O YellowBall so roda a ROM americana do Pokemon Yellow, copiada de um cartucho seu " \
+    "(SHA-1 " YB_ROM_SHA1 ")."
 
 #define GAME_WIDTH    160
 #define GAME_HEIGHT   144
@@ -95,15 +103,17 @@ static void setup_save_path() {
     snprintf(g_save_path, sizeof(g_save_path), "%s\\yellowball.sav", saves_dir);
 }
 
-static void load_save_file() {
+// Retorna true se havia um save no disco.
+static bool load_save_file() {
     FILE *f = fopen(g_save_path, "rb");
     if (f) {
         fread(cart_ram, 1, sizeof(cart_ram), f);
         fclose(f);
         cart_ram_dirty = false;
-    } else {
-        memset(cart_ram, 0xFF, sizeof(cart_ram));
+        return true;
     }
+    memset(cart_ram, 0xFF, sizeof(cart_ram));
+    return false;
 }
 
 static void save_save_file() {
@@ -125,7 +135,7 @@ static bool pick_rom_file(HWND hwnd, char *out_path, DWORD max_len) {
     ofn.lpstrFilter = "Game Boy ROM (*.gb;*.gbc)\0*.gb;*.gbc\0Todos os Arquivos (*.*)\0*.*\0";
     ofn.lpstrFile = file_buf;
     ofn.nMaxFile = MAX_PATH;
-    ofn.lpstrTitle = "Selecione a ROM do Game Boy";
+    ofn.lpstrTitle = "Selecione a ROM do Pokemon Yellow (EUA)";
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
 
     if (GetOpenFileNameA(&ofn)) {
@@ -153,31 +163,33 @@ static bool resolve_rom_path(const char *cmd_line) {
         }
     }
 
-    // 2. Check config.ini next to exe
+    // 2. config.ini ao lado do exe (so se ainda for a ROM certa)
     char config_path[MAX_PATH];
     snprintf(config_path, sizeof(config_path), "%s\\config.ini", g_exe_dir);
     if (GetFileAttributesA(config_path) != INVALID_FILE_ATTRIBUTES) {
         char ini_rom[MAX_PATH] = "";
         GetPrivateProfileStringA("Game", "rom_path", "", ini_rom, sizeof(ini_rom), config_path);
-        if (strlen(ini_rom) > 0 && GetFileAttributesA(ini_rom) != INVALID_FILE_ATTRIBUTES) {
+        if (strlen(ini_rom) > 0 && yb_file_is_yellow(ini_rom)) {
             strncpy(g_rom_path, ini_rom, sizeof(g_rom_path));
             return true;
         }
     }
 
-    // 3. Check for game.gb next to exe
+    // 3. game.gb ao lado do exe
     char default_local[MAX_PATH];
     snprintf(default_local, sizeof(default_local), "%s\\game.gb", g_exe_dir);
-    if (GetFileAttributesA(default_local) != INVALID_FILE_ATTRIBUTES) {
+    if (yb_file_is_yellow(default_local)) {
         strncpy(g_rom_path, default_local, sizeof(g_rom_path));
         return true;
     }
 
-    // 4. Open Windows File Picker dialog
-    if (pick_rom_file(NULL, g_rom_path, sizeof(g_rom_path))) {
-        // Save to config.ini for subsequent runs
-        WritePrivateProfileStringA("Game", "rom_path", g_rom_path, config_path);
-        return true;
+    // 4. Janela para escolher a ROM, ate escolher a certa ou cancelar
+    while (pick_rom_file(NULL, g_rom_path, sizeof(g_rom_path))) {
+        if (yb_file_is_yellow(g_rom_path)) {
+            WritePrivateProfileStringA("Game", "rom_path", g_rom_path, config_path);
+            return true;
+        }
+        MessageBoxA(NULL, YB_WRONG_ROM_MSG, "YellowBall", MB_ICONWARNING);
     }
 
     return false;
@@ -347,6 +359,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                         apu_init();
                         gb_init(&gb, gb_rom_read, gb_cart_ram_read, gb_cart_ram_write, gb_error, NULL);
                         gb_init_lcd(&gb, lcd_draw_line);
+                        rl_ach_save_loaded();  // o jogo reinicia lendo o save
                     }
                     break;
                 case 'M':
@@ -438,8 +451,15 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     fread(rom_data, 1, rom_size, f);
     fclose(f);
 
+    // So o Pokemon Yellow (EUA). Pelo RecompLauncher, a mensagem vem do exit_codes do manifesto.
+    if (!yb_rom_is_yellow(rom_data, rom_size)) {
+        if (!yb_started_by_launcher()) MessageBoxA(NULL, YB_WRONG_ROM_MSG, "YellowBall", MB_ICONERROR);
+        free(rom_data);
+        return YB_EXIT_WRONG_ROM;
+    }
+
     setup_save_path();
-    load_save_file();
+    bool had_save = load_save_file();
 
     apu_init();
     enum gb_init_error_e err = gb_init(&gb, gb_rom_read, gb_cart_ram_read, gb_cart_ram_write, gb_error, NULL);
@@ -451,6 +471,13 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         return 1;
     }
     gb_init_lcd(&gb, lcd_draw_line);
+
+    // Conquistas do RecompLauncher (nao faz nada fora dele).
+    static rl_gb_mem ach_mem;
+    rl_gb_ach_start(&ach_mem, &gb, cart_ram, sizeof(cart_ram));
+    if (had_save) rl_ach_save_loaded();
+    py_ach_init(rom_data, rom_size);  // conquistas de Pokemon Yellow (so com essa ROM)
+    bool ach_turbo_reported = false;
 
     memset(&bmi, 0, sizeof(bmi));
     bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
@@ -539,10 +566,19 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
         // No turbo, o audio de todos os quadros e sintetizado (para manter o
         // estado da APU coerente), mas so o ultimo e enviado a placa de som.
+        // Turbo conta como acelerar o jogo: dai em diante as conquistas da
+        // sessao valem como Casual, nao Ranked.
+        if (fast_forward && !ach_turbo_reported) {
+            rl_ach_casual("turbo");
+            ach_turbo_reported = true;
+        }
+
         int frames_to_run = fast_forward ? 4 : 1;
         int audio_count = 0;
         for (int i = 0; i < frames_to_run; i++) {
             gb_run_frame(&gb);
+            rl_ach_frame();
+            py_ach_frame(&gb);
             audio_count = apu_render_frame(frame_audio);
         }
         audio_push_frame(frame_audio, audio_count);
@@ -590,6 +626,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     audio_close();
     timeEndPeriod(1);
     save_save_file();
+    rl_ach_shutdown();
     free(rom_data);
     return 0;
 }

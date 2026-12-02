@@ -34,7 +34,7 @@ if (-not $romPath) {
     
     Add-Type -AssemblyName System.Windows.Forms
     $dialog = New-Object System.Windows.Forms.OpenFileDialog
-    $dialog.Title = "Selecione a ROM do Game Boy (.gb ou .gbc)"
+    $dialog.Title = "Selecione a ROM do Pokemon Yellow (EUA)"
     $dialog.Filter = "ROMs Game Boy (*.gb;*.gbc)|*.gb;*.gbc|Todos os Arquivos (*.*)|*.*"
     $dialog.InitialDirectory = $projectRoot
 
@@ -60,7 +60,7 @@ if (-not $romPath) {
 # Fallback para entrada de texto se o dialogo nao tiver sido usado
 while (-not $romPath -or -not (Test-Path $romPath)) {
     Write-Host ""
-    $romPath = Read-Host "  Por favor, digite ou cole o caminho completo para a sua ROM (.gb/.gbc)"
+    $romPath = Read-Host "  Por favor, digite ou cole o caminho completo para a sua ROM do Pokemon Yellow (EUA)"
     if ($romPath) {
         $romPath = $romPath.Trim('"').Trim("'")
     }
@@ -76,43 +76,18 @@ Write-Host ""
 # ------------------------------------------------------------------------------
 # 2. VALIDAÇÃO TÉCNICA DA ROM
 # ------------------------------------------------------------------------------
-Write-Host "[2/5] Validando integridade do cabecalho da ROM..." -ForegroundColor Green
+Write-Host "[2/5] Conferindo se a ROM e o Pokemon Yellow (EUA)..." -ForegroundColor Green
+# O YellowBall so roda essa ROM: a mesma do projeto pret/pokeyellow.
+$expectedSha1 = "cc7d03262ebfaf2f06772c1a480c7d9d5f4a38e1"
 try {
-    $stream = [System.IO.File]::OpenRead($romPath)
-    $headerBytes = New-Object byte[] 512
-    $bytesRead = $stream.Read($headerBytes, 0, 512)
-    $fileLen = $stream.Length
-    $stream.Close()
-
-    # Extrai titulo (0x134 a 0x143)
-    $titleBytes = $headerBytes[0x134..0x143]
-    $title = [System.Text.Encoding]::ASCII.GetString($titleBytes).Trim([char]0, ' ')
-    $cartType = $headerBytes[0x147]
-    $romSizeCode = $headerBytes[0x148]
-    $hdrChecksum = $headerBytes[0x14D]
-
-    # Valida checksum do cabecalho
-    $calcChk = 0
-    for ($i = 0x134; $i -le 0x14C; $i++) {
-        $calcChk = ($calcChk - $headerBytes[$i] - 1) -band 0xFF
+    $sha1 = (Get-FileHash -Path $romPath -Algorithm SHA1).Hash.ToLowerInvariant()
+    Write-Host "  -> SHA-1: $sha1" -ForegroundColor Cyan
+    if ($sha1 -ne $expectedSha1) {
+        Write-Host "  [ERRO] Esta ROM nao e o Pokemon Yellow (EUA). O YellowBall so roda esse jogo." -ForegroundColor Red
+        Write-Host "         Esperado: $expectedSha1" -ForegroundColor Yellow
+        exit 1
     }
-    $isValidChecksum = ($calcChk -eq $hdrChecksum)
-
-    Write-Host "  -> Titulo do Jogo:     $title" -ForegroundColor Cyan
-    Write-Host "  -> Tamanho do Arquivo: $fileLen bytes ($([math]::Round($fileLen / 1MB, 2)) MB)" -ForegroundColor Cyan
-    Write-Host "  -> Tipo de Hardware:   0x$($cartType.ToString('X2'))" -ForegroundColor Cyan
-    Write-Host "  -> Checksum:           0x$($hdrChecksum.ToString('X2')) (Valido: $isValidChecksum)" -ForegroundColor Cyan
-
-    if (-not $isValidChecksum) {
-        Write-Host "  [AVISO] O checksum do cabecalho nao corresponde ao padrao oficial." -ForegroundColor Yellow
-        $cont = Read-Host "  Deseja continuar a instalacao mesmo assim? (S/N)"
-        if ($cont -notmatch "^[sS]") {
-            Write-Host "Instalacao cancelada pelo usuario." -ForegroundColor Red
-            exit 1
-        }
-    } else {
-        Write-Host "  [OK] ROM autentica e integra!" -ForegroundColor Green
-    }
+    Write-Host "  [OK] Pokemon Yellow (EUA) conferido!" -ForegroundColor Green
 } catch {
     Write-Host "  [ERRO] Falha ao inspecionar a ROM: $_" -ForegroundColor Red
     exit 1
@@ -190,11 +165,26 @@ if (Test-Path $srcIcon) {
     Pop-Location
 }
 
+# SDK de conquistas do RecompLauncher (src\rl_achievements): compilado junto
+# com os dois executaveis. Fora do launcher ele nao faz nada.
+$achDir = Join-Path $projectRoot "src\rl_achievements"
+$achArgs = @()
+if (Test-Path $achDir) {
+    $achArgs += Join-Path $achDir "src\rl_achievements.c"
+    $achArgs += Join-Path $achDir "third_party\cjson\cJSON.c"
+    $achArgs += Get-ChildItem (Join-Path $achDir "third_party\rcheevos\src") -Recurse -Filter *.c | ForEach-Object { $_.FullName }
+    foreach ($inc in @("include", "third_party\rcheevos\include", "third_party\rcheevos\src", "third_party\cjson")) {
+        $achArgs += "-I"
+        $achArgs += Join-Path $achDir $inc
+    }
+    $achArgs += "-DRC_DISABLE_LUA"
+}
+
 Write-Host "  -> Compilando executavel nativo Win32 (Otimizacao -O3)..." -ForegroundColor Cyan
 if (Test-Path $resIcon) {
-    & gcc -O3 -mwindows "$srcWin32" "$resIcon" -o "$outWin32" -lwinmm -lgdi32 -lcomdlg32
+    & gcc -O3 -mwindows "$srcWin32" $achArgs "$resIcon" -o "$outWin32" -lwinmm -lgdi32 -lcomdlg32
 } else {
-    & gcc -O3 -mwindows "$srcWin32" -o "$outWin32" -lwinmm -lgdi32 -lcomdlg32
+    & gcc -O3 -mwindows "$srcWin32" $achArgs -o "$outWin32" -lwinmm -lgdi32 -lcomdlg32
 }
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $outWin32)) {
     Write-Host "  [ERRO] Falha durante a compilacao do executavel Win32." -ForegroundColor Red
@@ -211,9 +201,9 @@ $sdlLib = "C:\devkitPro\msys2\mingw64\lib"
 if ((Test-Path $srcSdl2) -and (Test-Path $sdlInclude)) {
     Write-Host "  -> Compilando executavel SDL2 com suporte a Gamepad..." -ForegroundColor Cyan
     if (Test-Path $resIcon) {
-        & gcc -O3 "$srcSdl2" "$resIcon" -o "$outSdl2" -I "$sdlInclude" -L "$sdlLib" -lmingw32 -lSDL2main -lSDL2 -lcomdlg32 -mwindows
+        & gcc -O3 "$srcSdl2" $achArgs "$resIcon" -o "$outSdl2" -I "$sdlInclude" -L "$sdlLib" -lmingw32 -lSDL2main -lSDL2 -lcomdlg32 -mwindows
     } else {
-        & gcc -O3 "$srcSdl2" -o "$outSdl2" -I "$sdlInclude" -L "$sdlLib" -lmingw32 -lSDL2main -lSDL2 -lcomdlg32 -mwindows
+        & gcc -O3 "$srcSdl2" $achArgs -o "$outSdl2" -I "$sdlInclude" -L "$sdlLib" -lmingw32 -lSDL2main -lSDL2 -lcomdlg32 -mwindows
     }
     if ($LASTEXITCODE -eq 0 -and (Test-Path $outSdl2)) {
         Write-Host "  [OK] YellowBall_SDL2.exe compilado com sucesso!" -ForegroundColor Green

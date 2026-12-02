@@ -24,6 +24,8 @@ namespace YellowBallInstaller
         private string projectRoot = "";
         private string detectedGcc = "";
         private bool isRomValid = false;
+        // A unica ROM aceita: Pokemon Yellow (EUA), a mesma do projeto pret/pokeyellow.
+        private const string RomSha1 = "cc7d03262ebfaf2f06772c1a480c7d9d5f4a38e1";
         private bool isInstalled = false;
         private string installedExePath = "";
 
@@ -69,7 +71,7 @@ namespace YellowBallInstaller
             };
 
             Label lblTitle = new Label();
-            lblTitle.Text = "YELLOWBALL - GAME BOY EMULATOR";
+            lblTitle.Text = "YELLOWBALL - POKÉMON YELLOW";
             lblTitle.Font = new Font("Segoe UI", 13f, FontStyle.Bold);
             lblTitle.ForeColor = Color.FromArgb(255, 204, 0); // YellowBall
             lblTitle.Location = new Point(24, 18);
@@ -304,7 +306,7 @@ namespace YellowBallInstaller
         private void BtnBrowse_Click(object sender, EventArgs e)
         {
             using (OpenFileDialog ofd = new OpenFileDialog()) {
-                ofd.Title = "Selecione a ROM do Game Boy (.gb ou .gbc)";
+                ofd.Title = "Selecione a ROM do Pokémon Yellow (EUA)";
                 ofd.Filter = "ROMs de Game Boy (*.gb;*.gbc)|*.gb;*.gbc|Todos os Arquivos (*.*)|*.*";
                 ofd.InitialDirectory = projectRoot;
                 if (ofd.ShowDialog() == DialogResult.OK) {
@@ -340,25 +342,21 @@ namespace YellowBallInstaller
                     Array.Copy(header, 0x134, titleBytes, 0, 16);
                     string title = Encoding.ASCII.GetString(titleBytes).Trim('\0', ' ');
 
-                    byte cartType = header[0x147];
-                    byte hdrChecksum = header[0x14D];
-
-                    // Checksum verification
-                    int calcChk = 0;
-                    for (int i = 0x134; i <= 0x14C; i++) {
-                        calcChk = (calcChk - header[i] - 1) & 0xFF;
+                    // O YellowBall so roda o Pokemon Yellow (EUA): SHA-1 do arquivo inteiro.
+                    fs.Position = 0;
+                    string sha1;
+                    using (var hasher = System.Security.Cryptography.SHA1.Create()) {
+                        sha1 = BitConverter.ToString(hasher.ComputeHash(fs)).Replace("-", "").ToLowerInvariant();
                     }
-                    bool checksumOk = (calcChk == hdrChecksum);
 
-                    if (checksumOk) {
-                        lblRomInfo.Text = string.Format("✔ ROM VÁLIDA: \"{0}\" | {1:F1} MB | Tipo MBC: 0x{2:X2} | Checksum: OK",
-                            title, (double)fileLen / (1024 * 1024), cartType);
+                    if (sha1 == RomSha1) {
+                        lblRomInfo.Text = string.Format("✔ Pokémon Yellow (EUA) | {0:F1} MB | SHA-1 conferido", (double)fileLen / (1024 * 1024));
                         lblRomInfo.ForeColor = Color.FromArgb(50, 220, 100);
                         isRomValid = true;
                     } else {
-                        lblRomInfo.Text = string.Format("⚠ ROM Detectada: \"{0}\" ({1:F1} MB), mas com Checksum irregular.", title, (double)fileLen / (1024 * 1024));
-                        lblRomInfo.ForeColor = Color.FromArgb(255, 180, 50);
-                        isRomValid = true; // Still allow modified ROMs/hacks
+                        lblRomInfo.Text = string.Format("❌ \"{0}\" não é a ROM do Pokémon Yellow (EUA). O YellowBall só roda esse jogo.", title);
+                        lblRomInfo.ForeColor = Color.FromArgb(240, 80, 80);
+                        isRomValid = false;
                     }
                 }
             } catch (Exception ex) {
@@ -402,7 +400,7 @@ namespace YellowBallInstaller
             }
 
             if (!isRomValid || !File.Exists(txtRomPath.Text)) {
-                MessageBox.Show("Por favor, selecione uma ROM válida de Game Boy antes de iniciar a instalação.",
+                MessageBox.Show("Por favor, selecione a ROM do Pokémon Yellow (EUA) antes de iniciar a instalação.",
                     "ROM Necessária", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -467,6 +465,31 @@ namespace YellowBallInstaller
             e.Result = true;
         }
 
+        // Fontes e flags do SDK de conquistas do RecompLauncher (src/rl_achievements),
+        // compilado junto com os dois executaveis. Vazio se a pasta nao existir.
+        private static string AchievementsGccArgs(string srcDir)
+        {
+            string ach = Path.Combine(srcDir, "rl_achievements");
+            if (!Directory.Exists(ach)) return "";
+            List<string> files = new List<string>();
+            string tp = Path.Combine(ach, "third_party");
+            files.Add(Path.Combine(Path.Combine(ach, "src"), "rl_achievements.c"));
+            files.Add(Path.Combine(Path.Combine(tp, "cjson"), "cJSON.c"));
+            files.AddRange(Directory.GetFiles(Path.Combine(Path.Combine(tp, "rcheevos"), "src"), "*.c", SearchOption.AllDirectories));
+            StringBuilder sb = new StringBuilder();
+            foreach (string f in files) sb.Append(" \"").Append(f).Append("\"");
+            string[] incs = {
+                Path.Combine(ach, "include"),
+                Path.Combine(Path.Combine(tp, "rcheevos"), "include"),
+                Path.Combine(Path.Combine(tp, "rcheevos"), "src"),
+                Path.Combine(tp, "cjson")
+            };
+            foreach (string inc in incs)
+                sb.Append(" -I \"").Append(inc).Append("\"");
+            sb.Append(" -DRC_DISABLE_LUA");
+            return sb.ToString();
+        }
+
         private bool CompileFromSource(string binDir, string srcDir, string outWin32, ref string srcIco)
         {
             AppendLog("1/5: Iniciando processo de instalação e compilação...");
@@ -510,7 +533,8 @@ namespace YellowBallInstaller
             string srcWin32 = Path.Combine(srcDir, "main_win32.c");
 
             string iconArg = File.Exists(resIcon) ? ("\"" + resIcon + "\"") : "";
-            string gccArgs = string.Format("-O3 -mwindows \"{0}\" {2} -o \"{1}\" -lwinmm -lgdi32 -lcomdlg32", srcWin32, outWin32, iconArg);
+            string achArgs = AchievementsGccArgs(srcDir);
+            string gccArgs = string.Format("-O3 -mwindows \"{0}\"{3} {2} -o \"{1}\" -lwinmm -lgdi32 -lcomdlg32", srcWin32, outWin32, iconArg, achArgs);
             ProcessStartInfo psi = new ProcessStartInfo("gcc.exe", gccArgs);
             psi.RedirectStandardOutput = true;
             psi.RedirectStandardError = true;
@@ -537,13 +561,16 @@ namespace YellowBallInstaller
                 string sdlLib = "C:\\devkitPro\\msys2\\mingw64\\lib";
 
                 if (File.Exists(srcSdl2) && Directory.Exists(sdlInc)) {
-                    string sdlArgs = string.Format("-O3 \"{0}\" {4} -o \"{1}\" -I \"{2}\" -L \"{3}\" -lmingw32 -lSDL2main -lSDL2 -lcomdlg32 -mwindows",
-                        srcSdl2, outSdl2, sdlInc, sdlLib, iconArg);
+                    string sdlArgs = string.Format("-O3 \"{0}\"{5} {4} -o \"{1}\" -I \"{2}\" -L \"{3}\" -lmingw32 -lSDL2main -lSDL2 -lcomdlg32 -mwindows",
+                        srcSdl2, outSdl2, sdlInc, sdlLib, iconArg, achArgs);
                     ProcessStartInfo psiSdl = new ProcessStartInfo("gcc.exe", sdlArgs);
                     psiSdl.RedirectStandardError = true;
                     psiSdl.UseShellExecute = false;
                     psiSdl.CreateNoWindow = true;
                     using (Process p2 = Process.Start(psiSdl)) {
+                        // Le o stderr antes de esperar: se o GCC escrever muito e
+                        // ninguem ler, o pipe enche e os dois ficam travados.
+                        p2.StandardError.ReadToEnd();
                         p2.WaitForExit();
                         if (p2.ExitCode == 0 && File.Exists(outSdl2)) {
                             AppendLog("✔ YellowBall_SDL2.exe compilado com sucesso!");

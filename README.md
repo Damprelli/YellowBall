@@ -1,10 +1,10 @@
-# YellowBall — Emulador de Game Boy nativo para Windows
+# YellowBall — Pokémon Yellow nativo para Windows
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-Frontend nativo para Windows de um emulador de Game Boy / Game Boy Color, com instalador gráfico e compilação na própria máquina.
+Pokémon Yellow nativo para Windows, sobre um núcleo de emulação de Game Boy, com instalador gráfico e compilação na própria máquina. O YellowBall roda **só** o Pokémon Yellow americano: a ROM é conferida pelo SHA-1 (`cc7d03262ebfaf2f06772c1a480c7d9d5f4a38e1`, a mesma do projeto [pret/pokeyellow](https://github.com/pret/pokeyellow)), e qualquer outra ROM é recusada.
 
-- **Nenhuma ROM incluída**: este repositório contém apenas código-fonte. Você precisa fornecer sua própria ROM, obtida legalmente a partir de um cartucho que você possui (modo *BYOR — Bring Your Own ROM*).
+- **Nenhuma ROM incluída**: este repositório contém apenas código-fonte. Você precisa fornecer sua própria ROM do Pokémon Yellow (EUA), obtida legalmente a partir de um cartucho que você possui (modo *BYOR — Bring Your Own ROM*).
 - **Instalador gráfico** (`src/Installer.cs`): interface em Dark Mode, Drag & Drop, barra de progresso e log de compilação em tempo real.
 - **Compilação on-the-fly**: o instalador detecta o GCC (MinGW) e compila o código-fonte durante a instalação.
 
@@ -20,7 +20,9 @@ Frontend nativo para Windows de um emulador de Game Boy / Game Boy Color, com in
 
 ### Pelo RecompLauncher
 
-O YellowBall também funciona com o [RecompLauncher](https://recomplauncher.com): ele instala e atualiza o emulador, pede a sua ROM (`.gb` ou `.gbc`) uma única vez e inicia o jogo direto pelo botão Play, sem passar pelo `Instalador.exe`. Os saves ficam em `bin\saves` e entram nos backups do launcher. Tudo isso vem do arquivo `recomplauncher.json`, que vai em cada release.
+O YellowBall também funciona com o [RecompLauncher](https://recomplauncher.com): ele instala e atualiza o emulador, pede a sua ROM do Pokémon Yellow (`.gb` ou `.gbc`) uma única vez e inicia o jogo direto pelo botão Play, sem passar pelo `Instalador.exe`. Os saves ficam em `bin\saves` e entram nos backups do launcher. Tudo isso vem do arquivo `recomplauncher.json`, que vai em cada release.
+
+**Conquistas:** o YellowBall reporta conquistas ao RecompLauncher pelo SDK [Recomp Achievements](https://github.com/elripalda/RecompAchievements) (`src/rl_achievements`). As regras ficam numa lista hospedada pelo launcher e leem a memória do Game Boy, nos mesmos endereços do rcheevos/RetroAchievements. O `src/pokeyellow_ach.h` lê a RAM do jogo e dispara os eventos da lista cadastrada no launcher (ginásios, Liga, Pokédex e outros). Fora do launcher, o SDK não faz nada. Usar o **turbo** faz as conquistas daquela sessão contarem como *Casual*, e não como *Ranked*.
 
 ## 🛠️ Compilar a partir do código-fonte
 
@@ -28,8 +30,8 @@ Para quem clonou o repositório e tem o GCC (MinGW-w64) instalado:
 
 1. Rode o script `installer.ps1` (`powershell -ExecutionPolicy Bypass -File installer.ps1`), **ou** compile o instalador gráfico `src/Installer.cs` como `Instalador.exe` na raiz do projeto e abra-o (ou use o `Instalar.bat`).
 2. Na janela que se abrir:
-   - Clique em **📁 Procurar...** para selecionar sua ROM (`.gb` ou `.gbc`), ou **arraste e solte o arquivo** na janela.
-   - O instalador lê o cabeçalho da ROM e valida o checksum.
+   - Clique em **📁 Procurar...** para selecionar sua ROM do Pokémon Yellow (EUA), ou **arraste e solte o arquivo** na janela.
+   - O instalador confere o SHA-1 da ROM e recusa qualquer outra.
    - Clique em **⚡ INSTALAR E RECOMPILAR**.
 3. O progresso e o log do GCC aparecem em tempo real.
 4. Ao concluir, o jogo pode ser iniciado pelo botão **🎮 JOGAR**, pelo `Jogar_YellowBall.bat` ou pelo atalho criado na Área de Trabalho.
@@ -47,9 +49,9 @@ O código-fonte não é apagado. Para não ter nenhuma pergunta: `Desinstalar.ba
 
 ### Gerar um release
 ```powershell
-powershell -ExecutionPolicy Bypass -File build_release.ps1 -Version 1.0.1
+powershell -ExecutionPolicy Bypass -File build_release.ps1 -Version 1.0.2
 ```
-Gera `dist/YellowBall-v1.0.1-Windows-x64.zip` com os executáveis prontos e o `recomplauncher.json` na raiz do pacote (sem `-Version`, usa a versão atual, 1.0.1). O script sempre usa o ícone padrão e aborta se encontrar ROM, saves, `config.ini` ou `src/custom.ico` no pacote.
+Gera `dist/YellowBall-v1.0.2-Windows-x64.zip` com os executáveis prontos e o `recomplauncher.json` na raiz do pacote (sem `-Version`, usa a versão atual, 1.0.2). O script sempre usa o ícone padrão e aborta se encontrar ROM, saves, `config.ini` ou `src/custom.ico` no pacote.
 
 ### Requisitos (para compilar)
 - Windows 10/11 x64
@@ -91,6 +93,10 @@ YellowBall/
 │   ├── main_sdl2.c         <- Frontend com aceleração SDL2 e suporte a Gamepad
 │   ├── peanut_gb.h         <- Núcleo de emulação (Peanut-GB, licença MIT)
 │   ├── apu.h               <- Emulação do som (4 canais do Game Boy)
+│   ├── rom_check.h         <- Aceita só a ROM do Pokémon Yellow (EUA), pelo SHA-1
+│   ├── rl_gb_bridge.h      <- Liga o emulador às conquistas do RecompLauncher
+│   ├── pokeyellow_ach.h    <- Eventos de conquista do Pokémon Yellow (EUA)
+│   ├── rl_achievements/    <- SDK Recomp Achievements (com rcheevos e cJSON)
 │   ├── yellowball.ico      <- Ícone do aplicativo
 │   ├── yellowball_icon.rc  <- Recurso de ícone do Windows
 │   └── Installer.cs        <- Código-fonte do instalador gráfico
